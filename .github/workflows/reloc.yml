@@ -1,0 +1,43 @@
+name: Reloc unsigned IPA
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/reloc.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Reukix/Reloc
+          ref: 5ee13f299d02a16b49c3e9623b78bce025ce409f
+          persist-credentials: false
+      - name: Build for iPhone and iPad without MFi credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "::warning::MFi credentials absent. Location simulation unavailable."
+          xcodebuild -version
+          command -v xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          mkdir -p Reloc/Resources/MFi
+          xcodegen generate
+          xcodebuild build -project Reloc.xcodeproj -scheme Reloc -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$PWD/build" CODE_SIGNING_ALLOWED=NO
+          mkdir Payload
+          app=Payload/Reloc.app
+          ditto build/Build/Products/Release-iphoneos/Reloc.app "$app"
+          test -x "$app/Reloc"
+          xcrun lipo -verify_arch arm64 "$app/Reloc"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = dev.reloc.ios
+          test ! -e "$app/_CodeSignature"
+          zip -qry Reloc-1.0.7-unsigned.ipa Payload
+          unzip -tq Reloc-1.0.7-unsigned.ipa
+          shasum -a 256 Reloc-1.0.7-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Reloc-unsigned
+          path: Reloc-1.0.7-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
