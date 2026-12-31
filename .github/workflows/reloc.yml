@@ -21,15 +21,14 @@ jobs:
           set -euo pipefail
           echo "::warning::MFi credentials absent. Location simulation unavailable."
           xcodebuild -version
-          command -v xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
           mkdir -p Reloc/Resources/MFi
-          xcodegen generate
           xcodebuild build -project Reloc.xcodeproj -scheme Reloc -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$PWD/build" CODE_SIGNING_ALLOWED=NO
+          set -x
           mkdir Payload
           app=Payload/Reloc.app
           ditto build/Build/Products/Release-iphoneos/Reloc.app "$app"
           test -x "$app/Reloc"
-          xcrun lipo -verify_arch arm64 "$app/Reloc"
+          xcrun lipo "$app/Reloc" -verify_arch arm64
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = dev.reloc.ios
           test ! -e "$app/_CodeSignature"
           zip -qry Reloc-1.0.7-unsigned.ipa Payload
